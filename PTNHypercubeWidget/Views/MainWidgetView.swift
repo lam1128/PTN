@@ -927,7 +927,7 @@ struct MainWidgetView: View {
             }
             .flatMap { banner -> [UpListEntry] in
                 guard banner.endsAt() > currentDate else { return [] }
-                let progress = store.pullPlanBannerProgress(for: banner.id, allowCompleted: banner.isActive(at: currentDate))
+                let progress = store.pullPlanBannerProgress(for: banner.id)
                 guard progress == .planned else { return [] }
 
                 switch banner.selectionKind {
@@ -1245,6 +1245,8 @@ struct MainWidgetView: View {
             WidgetPopupContainer {
                 GeneralPoolRecordSheet(
                     currentRecord: store.generalPoolRecord,
+                    availableBlueTickets: store.totalBlueTickets,
+                    availableRedTickets: store.totalRedTickets,
                     onSave: { blueTickets, redTickets, upCharacters in
                         store.setGeneralPoolRecord(
                             blueTickets: blueTickets,

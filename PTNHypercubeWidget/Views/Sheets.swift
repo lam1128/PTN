@@ -29,15 +29,15 @@ struct EditInventorySheet: View {
     }
 
     private var parsedCrystals: Int? {
-        Int(crystalDraft.trimmingCharacters(in: .whitespacesAndNewlines))
+        NumericExpression.nonNegativeValue(crystalDraft)
     }
 
     private var parsedBlueTickets: Int? {
-        Int(blueTicketDraft.trimmingCharacters(in: .whitespacesAndNewlines))
+        NumericExpression.nonNegativeValue(blueTicketDraft)
     }
 
     private var parsedRedTickets: Int? {
-        Int(redTicketDraft.trimmingCharacters(in: .whitespacesAndNewlines))
+        NumericExpression.nonNegativeValue(redTicketDraft)
     }
 
     var body: some View {
@@ -153,19 +153,19 @@ struct PullPlanTicketRecordSheet: View {
     }
 
     private var giftTickets: Int {
-        Int(giftTicketDraft) ?? 0
+        NumericExpression.nonNegativeValue(giftTicketDraft) ?? 0
     }
 
     private var blueTickets: Int {
-        Int(blueTicketDraft) ?? 0
+        NumericExpression.nonNegativeValue(blueTicketDraft) ?? 0
     }
 
     private var upCount: Int {
-        Int(upCountDraft) ?? 0
+        NumericExpression.nonNegativeValue(upCountDraft) ?? 0
     }
 
     private var upTotal: Int {
-        Int(upTotalDraft) ?? 0
+        NumericExpression.nonNegativeValue(upTotalDraft) ?? 0
     }
 
     private var nonUpCount: Int {
@@ -269,7 +269,7 @@ struct PullPlanTicketRecordSheet: View {
     }
 
     private func filteredNumber(_ value: String) -> String {
-        String(value.filter(\.isNumber).prefix(4))
+        NumericExpression.filtered(value, maxDigits: 4)
     }
 }
 
@@ -349,6 +349,8 @@ struct PullPlanRecordDetailsSheet: View {
 
 struct GeneralPoolRecordSheet: View {
     let currentRecord: GeneralPoolRecord
+    let availableBlueTickets: Int
+    let availableRedTickets: Int
     let onSave: (Int, Int, String) -> Void
     let onClose: () -> Void
 
@@ -358,10 +360,14 @@ struct GeneralPoolRecordSheet: View {
 
     init(
         currentRecord: GeneralPoolRecord,
+        availableBlueTickets: Int,
+        availableRedTickets: Int,
         onSave: @escaping (Int, Int, String) -> Void,
         onClose: @escaping () -> Void
     ) {
         self.currentRecord = currentRecord
+        self.availableBlueTickets = availableBlueTickets
+        self.availableRedTickets = availableRedTickets
         self.onSave = onSave
         self.onClose = onClose
         _blueTicketDraft = State(initialValue: Self.text(for: currentRecord.blueTickets))
@@ -388,23 +394,40 @@ struct GeneralPoolRecordSheet: View {
                     .onSubmit(submit)
             }
 
+            if !hasEnoughTickets {
+                Text("库存不足，无法保存该抽数")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.red)
+            }
+
             HStack {
                 Button("取消", action: onClose)
                 Spacer()
                 Button("确认", action: submit)
                     .buttonStyle(.borderedProminent)
                     .tint(WidgetPalette.pink)
+                    .disabled(!hasEnoughTickets)
             }
         }
         .padding(16)
     }
 
     private func submit() {
+        guard hasEnoughTickets else { return }
         onSave(
-            Int(blueTicketDraft) ?? 0,
-            Int(redTicketDraft) ?? 0,
+            NumericExpression.nonNegativeValue(blueTicketDraft) ?? 0,
+            NumericExpression.nonNegativeValue(redTicketDraft) ?? 0,
             upCharactersDraft
         )
+    }
+
+    private var hasEnoughTickets: Bool {
+        guard let blue = blueTicketDraft.isEmpty ? 0 : NumericExpression.nonNegativeValue(blueTicketDraft),
+              let red = redTicketDraft.isEmpty ? 0 : NumericExpression.nonNegativeValue(redTicketDraft) else {
+            return false
+        }
+        return blue <= currentRecord.blueTickets + availableBlueTickets
+            && red <= currentRecord.redTickets + availableRedTickets
     }
 
     private static func text(for value: Int) -> String {
@@ -425,9 +448,16 @@ private struct RecordNumberField: View {
 
             TextField("0", text: $text)
                 .textFieldStyle(.roundedBorder)
-                .onSubmit(onSubmit)
+                .onSubmit {
+                    if text.contains("+") || text.contains("-") {
+                        guard let normalized = NumericExpression.normalized(text) else { return }
+                        text = normalized
+                    } else {
+                        onSubmit()
+                    }
+                }
                 .onChange(of: text) { _, value in
-                    text = String(value.filter(\.isNumber).prefix(4))
+                    text = NumericExpression.filtered(value, maxDigits: 4)
                 }
         }
         .frame(maxWidth: .infinity)
@@ -445,7 +475,7 @@ struct CrystalAdjustmentSheet<ProgressContent: View>: View {
     @State private var crystalsDraft = ""
 
     private var crystals: Int {
-        Int(crystalsDraft.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
+        NumericExpression.nonNegativeValue(crystalsDraft) ?? 0
     }
 
     private var canConfirm: Bool {
@@ -513,7 +543,7 @@ struct CrystalAdjustmentSheet<ProgressContent: View>: View {
     }
 
     private func filteredNumber(_ value: String) -> String {
-        String(value.filter(\.isNumber).prefix(7))
+        NumericExpression.filtered(value, maxDigits: 7)
     }
 }
 
@@ -608,11 +638,11 @@ struct InventoryIncreaseSheet: View {
     }
 
     private func number(from text: String) -> Int {
-        Int(text.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
+        NumericExpression.nonNegativeValue(text) ?? 0
     }
 
     private func filteredNumber(_ value: String, limit: Int) -> String {
-        String(value.filter(\.isNumber).prefix(limit))
+        NumericExpression.filtered(value, maxDigits: limit)
     }
 }
 

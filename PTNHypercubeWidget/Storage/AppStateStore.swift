@@ -222,9 +222,8 @@ final class AppStateStore: ObservableObject {
     }
 
     var totalPlannedUpCount: Int {
-        let currentDate = Date()
         return RewardSchedule.pullPlanBanners.reduce(0) { partial, banner in
-            let progress = pullPlanBannerProgress(for: banner.id, allowCompleted: banner.isActive(at: currentDate))
+            let progress = pullPlanBannerProgress(for: banner.id)
             switch banner.selectionKind {
             case .none, .targetChoice:
                 return partial + (progress == .planned ? 1 : 0)

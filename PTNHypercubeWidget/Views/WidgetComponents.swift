@@ -1011,7 +1011,7 @@ struct PullPlanCharacterLockField: View {
     }
 
     private func filteredText(from rawText: String) -> String {
-        String(rawText.filter(\.isNumber).prefix(1))
+        NumericExpression.filtered(rawText, maxDigits: 1)
     }
 
     private func commitText() {
@@ -1019,11 +1019,15 @@ struct PullPlanCharacterLockField: View {
         if committedText != text {
             text = committedText
         }
-        guard value != nil || !committedText.isEmpty else {
+        guard !committedText.isEmpty else {
             onSetValue(nil)
             return
         }
-        onSetValue(Int(committedText) ?? 0)
+        guard let number = NumericExpression.nonNegativeValue(committedText) else {
+            syncText(with: value)
+            return
+        }
+        onSetValue(number)
     }
 }
 
@@ -1106,7 +1110,7 @@ struct PullPlanPityField: View {
     }
 
     private func filteredText(from rawText: String) -> String {
-        String(rawText.filter(\.isNumber).prefix(3))
+        NumericExpression.filtered(rawText, maxDigits: 3)
     }
 
     private func commitText() {
@@ -1114,7 +1118,15 @@ struct PullPlanPityField: View {
         if committedText != text {
             text = committedText
         }
-        onSetValue(committedText.isEmpty ? nil : Int(committedText))
+        guard !committedText.isEmpty else {
+            onSetValue(nil)
+            return
+        }
+        guard let number = NumericExpression.nonNegativeValue(committedText) else {
+            syncText(with: value)
+            return
+        }
+        onSetValue(number)
     }
 }
 

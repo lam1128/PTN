@@ -1,6 +1,82 @@
 import AppKit
 import SwiftUI
 
+enum NumericExpression {
+    static func normalized(_ rawValue: String) -> String? {
+        nonNegativeValue(rawValue).map(String.init)
+    }
+
+    static func nonNegativeValue(_ rawValue: String) -> Int? {
+        guard let value = value(rawValue), value >= 0 else { return nil }
+        return value
+    }
+
+    static func filtered(_ rawValue: String, maxDigits: Int) -> String {
+        var digitCount = 0
+        return rawValue.filter { character in
+            if character.isNumber {
+                guard digitCount < maxDigits else { return false }
+                digitCount += 1
+                return true
+            }
+            return character == "+" || character == "-" || character.isWhitespace
+        }
+    }
+
+    private static func value(_ rawValue: String) -> Int? {
+        let characters = Array(rawValue)
+        var index = 0
+
+        func skipWhitespace() {
+            while index < characters.count && characters[index].isWhitespace {
+                index += 1
+            }
+        }
+
+        func parseNumber() -> Int? {
+            let start = index
+            while index < characters.count && characters[index].isNumber {
+                index += 1
+            }
+            guard start < index else { return nil }
+            return Int(String(characters[start..<index]))
+        }
+
+        skipWhitespace()
+        var sign = 1
+        if index < characters.count, characters[index] == "+" || characters[index] == "-" {
+            if characters[index] == "-" {
+                sign = -1
+            }
+            index += 1
+            skipWhitespace()
+        }
+
+        guard let firstNumber = parseNumber() else {
+            return nil
+        }
+        let signedFirstNumber = firstNumber.multipliedReportingOverflow(by: sign)
+        guard !signedFirstNumber.overflow else { return nil }
+
+        var result = signedFirstNumber.partialValue
+        while true {
+            skipWhitespace()
+            guard index < characters.count else { return result }
+            let operation = characters[index]
+            guard operation == "+" || operation == "-" else { return nil }
+            index += 1
+            skipWhitespace()
+            guard let nextNumber = parseNumber() else { return nil }
+
+            let calculation = operation == "+"
+                ? result.addingReportingOverflow(nextNumber)
+                : result.subtractingReportingOverflow(nextNumber)
+            guard !calculation.overflow else { return nil }
+            result = calculation.partialValue
+        }
+    }
+}
+
 struct InlineNumericTextField: NSViewRepresentable {
     @Binding var text: String
     @Binding var isFocused: Bool
@@ -78,7 +154,7 @@ struct InlineNumericTextField: NSViewRepresentable {
 
         func controlTextDidChange(_ obj: Notification) {
             guard let textField = obj.object as? NSTextField else { return }
-            text = String(textField.stringValue.filter(\.isNumber).prefix(3))
+            text = NumericExpression.filtered(textField.stringValue, maxDigits: 3)
             if textField.stringValue != text {
                 textField.stringValue = text
             }
